@@ -1,9 +1,9 @@
 from typing import Dict, Any, List
-from mcp.server.mcpserver import MCPServer
+from mcp.server.fastmcp import FastMCP
 from src.orchestrator import executar_ciclo_completo
 from src.benchmarks import avaliar_semaforo
 
-mcp = MCPServer("openfinance-ai-economist")
+mcp = FastMCP("openfinance-ai-economist")
 
 @mcp.tool()
 def diagnostico_financeiro_completo(
