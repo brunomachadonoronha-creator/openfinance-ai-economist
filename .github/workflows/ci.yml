@@ -25,4 +25,6 @@ jobs:
       - name: Test MCP via stdio, REST and financial logic
         run: python -m pytest -q
       - name: Audit runtime dependencies
-        run: python -m pip_audit --strict -r requirements.txt
+        run: |
+          python -m pip_audit --strict -r requirements.txt
+          python -m pip_audit --strict -r requirements-private.txt

@@ -21,7 +21,8 @@ def test_mcp_tools_via_stdio(entrada, tmp_path):
                     await session.initialize()
                     result = await session.list_tools()
                     assert {t.name for t in result.tools} == {
-                        "diagnostico_financeiro_completo", "avaliar_parametros_mercado"
+                        "diagnostico_financeiro_completo", "avaliar_parametros_mercado",
+                        "planejar_reestruturacao_financeira", "acompanhar_reestruturacao_financeira"
                     }
                     for tool in result.tools:
                         hints = tool.annotations
@@ -47,5 +48,13 @@ def test_mcp_tools_via_stdio(entrada, tmp_path):
                     assert bad.isError
                     bad_number = await session.call_tool("avaliar_parametros_mercado", {"perfil": "PF", "receita_mensal": True, "gastos": {}})
                     assert bad_number.isError
+                    from datetime import date, timedelta
+                    from src.recovery.examples import example_case
+                    case = example_case("PF", date(2027,1,1)).model_dump(mode="json")
+                    plan = await call("planejar_reestruturacao_financeira", {"case":case})
+                    assert plan["baseline"]["monthly_net"] == -250
+                    updated = await call("acompanhar_reestruturacao_financeira",
+                                         {"check":{"case":case,"today":"2027-01-10","current_cash":0}})
+                    assert updated["alerts"]
     asyncio.run(run())
     assert not list(tmp_path.iterdir())

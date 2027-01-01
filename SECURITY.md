@@ -43,3 +43,25 @@ the expected behavior.
 Do not publish real credentials in a .env file, README, issue, artifact or logs.
 If exposure is suspected, revoke/rotate affected credentials with the provider
 and handle any historical Git exposure separately; do not just remove one line.
+
+## Recovery agent 0.3
+
+The public recovery planner and check-in demo are stateless and read-only.
+They accept fictional or minimized input; they do not connect to lenders,
+consortium administrators, financial accounts, or notify any device.
+The new private local service is single-operator, loopback-only by default,
+requires an explicitly configured token and Fernet key, and writes encrypted
+case state only when the operator explicitly saves a case/review. It is not
+multi-tenant production authentication and must not be exposed publicly.
+Push subscriptions and delivery attempt journals remain in encrypted state.
+Eligibility is opt-in and bounded by quiet hours, daily cap and deduplication;
+push payloads contain no financial amounts or creditor names. The worker only
+sends to allowlisted HTTPS browser push providers, without redirects, and uses
+a separately configured VAPID private key. It is not enabled by the public API.
+Confirmed and uncertain attempts are recorded; uncertain deliveries are not
+automatically retried. Revoking the subscription disables future sends, subject
+to notifications already delivered or in flight.
+The operator must configure secure key custody, data retention and protected
+backups; no real banking data has been used in tests. Actual Web Push delivery
+requires a supported device, voluntary browser permission, VAPID and a running
+worker. The transport is tested with mocks, not live accounts.

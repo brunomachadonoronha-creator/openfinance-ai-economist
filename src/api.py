@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from src.benchmarks import avaliar_semaforo
 from src.orchestrator import executar_ciclo_completo
+from src.recovery.routes import router as recovery_router
 from src.validation import Gastos, Margin, Money, Perfil, SignedMoney, Transactions
 
 
@@ -53,7 +54,7 @@ class DemoRequestGuard:
         self.clients: OrderedDict[str, tuple[float, int]] = OrderedDict()
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "POST":
+        if scope["type"] != "http" or scope.get("method") not in ("POST","PUT","PATCH"):
             await self.app(scope, receive, send)
             return
         async def deny(status, detail):
@@ -145,7 +146,7 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
     app = FastAPI(
         title="Open Finance AI Economist API",
         description="Demo stateless para diagnóstico financeiro com dados sintéticos/minimizados. Sem acesso bancário.",
-        version="0.2.0",
+        version="0.3.0",
     )
     app.add_middleware(DemoRequestGuard, max_body_bytes=max_body, max_requests=max_requests, api_key=api_key)
     app.add_middleware(
@@ -199,6 +200,7 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
+    app.include_router(recovery_router)
     return app
 
 

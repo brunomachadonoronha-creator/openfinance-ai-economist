@@ -5,6 +5,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 from src.orchestrator import executar_ciclo_completo
 from src.benchmarks import avaliar_semaforo
+from src.recovery.engine import build_plan, check_in
+from src.recovery.models import CheckIn, RecoveryInput
 from src.validation import Gastos, Margin, Money, Perfil, SignedMoney, Transactions
 
 mcp = FastMCP("openfinance-ai-economist")
@@ -54,6 +56,27 @@ def avaliar_parametros_mercado(
     e PJ_SERVICOS. Não consulta mercado ao vivo, não grava nem altera dados.
     """
     return avaliar_semaforo(perfil, receita_mensal, gastos)
+
+
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
+def planejar_reestruturacao_financeira(case: RecoveryInput) -> dict[str, Any]:
+    """Cria plano de recuperação 30/60/90 dias, despesa, empréstimos e consórcios
+    com premissas explícitas. Apenas calcula com os dados informados; não grava,
+    consulta banco, contrata, cancela nem envia notificações.
+    """
+    return build_plan(case)
+
+
+@mcp.tool(annotations=ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False,
+))
+def acompanhar_reestruturacao_financeira(check: CheckIn) -> dict[str, Any]:
+    """Recalcula o plano, registra no resultado o progresso informado e gera
+    prévias de alertas. Não grava, consulta banco nem envia mensagens.
+    """
+    return check_in(check)
 
 
 if __name__ == "__main__":
