@@ -1,4 +1,10 @@
-from typing import Dict, Any
+"""Illustrative, local budgeting heuristics; not market feeds or financial advice."""
+
+from decimal import Decimal
+from typing import Any
+
+from src.validation import moeda, validar_gastos, validar_numero, validar_perfil
+
 
 LIMITES = {
     "PF": {
@@ -20,28 +26,39 @@ LIMITES = {
     },
 }
 
-def avaliar_semaforo(perfil: str, receita_mensal: float, gastos: Dict[str, float]) -> Dict[str, Any]:
-    regras = LIMITES.get(perfil, LIMITES["PF"])
+
+def avaliar_semaforo(perfil: str, receita_mensal: float, gastos: dict[str, float]) -> dict[str, Any]:
+    regras = LIMITES[validar_perfil(perfil)]
+    receita = Decimal(str(validar_numero(receita_mensal, "Receita mensal")))
+    gastos = validar_gastos(gastos)
+    if receita == 0:
+        return {"erro": "Receita mensal igual a zero: percentual não calculável."}
     resultado = {}
-    if receita_mensal <= 0:
-        return {"erro": "Receita mensal precisa ser maior que zero."}
-
     for item, (verde_max, amarelo_max) in regras.items():
-        valor = gastos.get(item, 0.0)
-        pct = valor / receita_mensal
-        ideal_reais = receita_mensal * verde_max
-        excesso = max(0.0, valor - ideal_reais)
-        status = "VERDE" if pct <= verde_max else ("AMARELO" if pct <= amarelo_max else "VERMELHO")
-
+        # Missing input is unknown, not a verified zero expense.
+        if item not in gastos:
+            resultado[item] = {"status": "SEM_DADOS", "resumo_simples": "Gasto não informado."}
+            continue
+        valor = Decimal(str(gastos[item]))
+        pct = valor / receita
+        ideal = receita * Decimal(str(verde_max))
+        excesso = max(Decimal("0"), valor - ideal)
+        status = (
+            "VERDE" if pct <= Decimal(str(verde_max))
+            else "AMARELO" if pct <= Decimal(str(amarelo_max))
+            else "VERMELHO"
+        )
+        percentual = float(round(pct * 100, 1))
         resultado[item] = {
             "status": status,
-            "valor_atual": round(valor, 2),
-            "percentual": round(pct * 100, 1),
-            "limite_ideal_reais": round(ideal_reais, 2),
-            "excesso_mensal": round(excesso, 2),
+            "valor_atual": moeda(valor),
+            "percentual": percentual,
+            "limite_ideal_reais": moeda(ideal),
+            "excesso_mensal": moeda(excesso),
             "resumo_simples": (
-                f"De cada R$ 100 que entram, R$ {round(pct * 100, 1)} vão para {item}. "
-                + (f"Está R$ {round(excesso, 2)} acima do ideal." if excesso > 0 else "Dentro do limite seguro.")
+                f"De cada R$ 100 que entram, R$ {percentual} vão para {item}. "
+                + (f"Está R$ {moeda(excesso)} acima do parâmetro de referência."
+                   if excesso > 0 else "Dentro do parâmetro de referência.")
             ),
         }
     return resultado
