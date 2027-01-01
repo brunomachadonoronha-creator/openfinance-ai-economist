@@ -68,7 +68,7 @@ Exemplo de configuração do Claude Desktop (substitua o caminho absoluto):
 }
 ```
 
-As duas ferramentas, diagnostico_financeiro_completo e
+As ferramentas originais, diagnostico_financeiro_completo e
 avaliar_parametros_mercado, são cálculos sem I/O, sem gravação e sem chamadas
 externas. Ambas declaram readOnlyHint=true, destructiveHint=false,
 idempotentHint=true e openWorldHint=false, de acordo com o comportamento
@@ -186,3 +186,116 @@ verificações não garantem ausência de vulnerabilidades ou de todos os segred
 ## Licença
 
 [MIT](LICENSE).
+
+## 7. Evolução 0.3: agente de reestruturação financeira
+
+A versão 0.3 amplia o diagnóstico para um ciclo de planejamento, revisão e
+acompanhamento, com cálculos determinísticos e dados fornecidos pelo operador.
+A apresentação do piloto comercial está em / e /comercial; o painel público é uma **demonstração stateless** com casos fictícios PF e PJ:
+`/recuperacao`. A API mantém os endpoints anteriores e acrescenta:
+
+- GET /reestruturar/exemplo?perfil=PF — dados inteiramente fictícios;
+- POST /reestruturar/plano — caso RecoveryInput; gera o plano e as projeções;
+- POST /reestruturar/revisar — CheckIn com caso, data, status das tarefas,
+  economia mensal autodeclarada e valores realizados opcionais; gera revisão
+  e prévias dos alertas. Não grava informações ou envia notificações.
+
+As ferramentas MCP adicionais são
+planejar_reestruturacao_financeira e acompanhar_reestruturacao_financeira.
+Assim como as duas anteriores, só calculam, não enviam mensagens nem gravam
+dados ou consultam bancos. Quatro anotações booleanas explícitas em cada tool.
+
+### Cálculo e limites
+
+- **Empréstimos:** analisa prestação, prazo, saldo informado, CET oficial e
+  cotação de quitação. Para propostas de parcelas fixas estima taxa mensal e
+  anual pela TIR de crédito líquido menos custo pago à vista. CET oficial
+  informado permanece separado da estimativa; datas exatas, outros custos e
+  taxas variáveis precisam de confirmação. Compara alívio mensal e custo
+  nominal total quando o crédito líquido é equivalente à quitação. Não presume
+  aprovação, não solicita crédito, não escolhe automaticamente um contrato.
+  O valor net_credit é líquido de descontos iniciais e cash_upfront_cost
+  representa custo adicional, pago à vista e ainda não descontado.
+- **Consórcios:** analisa componentes informados, prestação, crédito, taxa
+  administrativa, reserva, seguro, contemplação, reajustes e eventuais
+  condições de saída. Simula o total restante com hipóteses de reajuste anual
+  de 0%, 5% e 10% da prestação, não previsão do índice do contrato. Não equivale
+  taxa de administração à taxa de juros/CET. Não promete contemplação.
+- **Despesas:** protege itens essenciais; metas de revisão para despesas
+  ajustáveis (hipótese de 10%) e opcionais (25%) podem ser alteradas com
+  valores explícitos. Custos operacionais sem meta não são cortados. O agente
+  propõe revisão, não cancela serviços.
+- **Recuperação:** compara caixa conservador/realista/otimista em 30/60/90 dias,
+  projeta 13 semanas por aproximação de fluxo operacional e vencimentos, cria
+  tarefas com prazos e objetivos, e diferencia metas de economias realizadas
+  declaradas pelo usuário. Parcelas informadas separadamente não devem ser
+  incluídas novamente na lista de despesas. Pagamentos anteriores ao dia inicial
+  são considerados obrigações pendentes na simulação; confirme a situação e
+  atualize as próximas datas após pagar. A projeção não substitui agenda real
+  de receitas, mora, juros variáveis ou fluxo de caixa de ERP.
+- **Alertas:** tarefas próximas/atrasadas, vencimento de contratos, déficit
+  mensal, caixa abaixo da meta, despesas realizadas acima da referência ou
+  necessidade de atualizar saldo. Não trata saldo antigo como atual.
+
+Referências: [BCB — CET](https://www.bcb.gov.br/meubc/faqs/p/cuidados-na-hora-de-contratar-uma-operacao-de-credito)
+e [BCB — componentes das parcelas de consórcio](https://www.bcb.gov.br/meubc/faqs/p/como-e-feito-o-calculo-do-valor-das-prestacoes).
+O motor não lê contratos PDF automaticamente e não consulta ofertas/taxas reais
+na internet; é preciso fornecer os valores verificados.
+
+### Acompanhamento privado e Web Push (piloto local opcional)
+
+A API e o painel públicos não armazenam casos nem operam Web Push. Para
+experimentar acompanhamento persistente e notificações, existe um serviço
+**local, de um único operador**, em `src.recovery.private_api`, separado da
+implantação pública. Não publique este serviço na internet e não use dados
+reais de clientes até existir autenticação individual, isolamento por tenant,
+consentimento, governança e avaliação de segurança de produção.
+
+Em ambiente privado controlado, instale `requirements-private.txt`. Defina:
+
+- RECOVERY_DB_PATH: caminho explícito para um banco local privado, fora do Git;
+- RECOVERY_STORAGE_KEY: chave Fernet gerada localmente e guardada como segredo;
+  o estado (inclusive assinatura push) é cifrado;
+- RECOVERY_LOCAL_TOKEN: token aleatório de pelo menos 32 caracteres, digitado
+  no painel local (não guardado no navegador);
+- RECOVERY_ENABLE_PUSH=1 somente quando desejar configurar o transporte;
+- RECOVERY_VAPID_PUBLIC_KEY: chave pública P-256 codificada em base64url;
+- RECOVERY_VAPID_PRIVATE_KEY_FILE: caminho privado para a respectiva chave
+  VAPID; nunca faça commit da chave;
+- RECOVERY_VAPID_SUBJECT: endereço de contato válido no formato mailto: ou HTTPS.
+
+Gere as chaves localmente com as ferramentas da biblioteca Web Push (py-vapid e
+Fernet) conforme sua documentação; não use valores de exemplo em produção.
+O modo local inicia em loopback, porta 8001, com o comando:
+
+```bash
+python -m src.recovery.private_api
+```
+
+Acesse http://127.0.0.1:8001. Faça o cadastro voluntário do dispositivo apenas
+depois de aceitar as permissões do navegador e configure fuso, horário silencioso
+e limite diário. A inscrição por si só não envia nada. Um service worker
+recebe mensagens Web Push, exibe uma notificação genérica (sem valores, dívidas
+ou nomes na tela bloqueada) e permite abrir o painel. O transporte é opt-in;
+somente endpoints HTTPS de provedores de push conhecidos são aceitos, sem
+redirecionamento. O envio utiliza a biblioteca pywebpush e VAPID.
+
+Para avaliar e enviar alertas elegíveis, o operador local pode executar:
+
+```bash
+# Um ciclo (sem envio se estiver desativado ou sem assinatura)
+python -m src.recovery.push_worker
+# Avaliação a cada 5 minutos, se opt-in explícito e configuração válida
+python -m src.recovery.push_worker --interval-seconds 300
+```
+
+O worker persiste as tentativas cifradas, deduplica alertas, respeita horário de
+silêncio e limite diário, evita repetir automaticamente uma tentativa incerta
+e desativa assinatura expirada. O navegador/operador pode desativar a inscrição
+ou excluir o plano. A exclusão lógica do estado não elimina backups ou todos os
+vestígios físicos; gerencie retenção e backups no ambiente autorizado.
+Para receber push com a página fechada, o navegador precisa suportar Push API,
+service worker e contexto seguro, e o worker precisa permanecer agendado/online.
+Os testes simulam o transporte; nenhuma inscrição ou entrega real é realizada
+pela CI ou pelo serviço público. Consulte [MDN Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API)
+e [SDK pywebpush](https://github.com/web-push-libs/pywebpush).
