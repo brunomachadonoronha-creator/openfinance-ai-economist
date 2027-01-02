@@ -27,6 +27,9 @@ e nos exemplos.
   incluir os custos fixos**. Alternativamente, indique entradas_30d e saidas_30d
   explícitas. Custos fixos entram separadamente apenas no cálculo de equilíbrio.
   A margem de contribuição é uma fração (0,40 = 40%).
+- Revisa dívidas de pessoas e empresas em `/dividas` (API: `POST /dividas/analisar`): teto do cartão e do cheque
+  especial, multa, tarifas, seguro, parcela acima da taxa contratada, quitação, dívidas repetidas, ordem de
+  pagamento e pedido ao credor. São indícios com a regra citada, não parecer jurídico. Nada é gravado.
 - Confere somas e aplica um filtro limitado de recomendações de ativos. O status
   de auditoria é uma checagem interna, não auditoria independente, certificação
   de segurança, conformidade com a CVM garantida ou assessoria financeira.
