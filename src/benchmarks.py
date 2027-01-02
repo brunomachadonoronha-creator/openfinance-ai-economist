@@ -1,6 +1,7 @@
 """Illustrative, local budgeting heuristics; not market feeds or financial advice."""
 
 from decimal import Decimal
+import unicodedata
 from typing import Any
 
 from src.validation import moeda, validar_gastos, validar_numero, validar_perfil
@@ -27,19 +28,28 @@ LIMITES = {
 }
 
 
+def _categoria(nome: str) -> str:
+    """ "Dívidas", "DIVIDAS" e "dividas" são a mesma categoria."""
+    sem_acentos = "".join(c for c in unicodedata.normalize("NFKD", nome) if not unicodedata.combining(c))
+    return "_".join(sem_acentos.casefold().replace("-", " ").replace("_", " ").split())
+
+
 def avaliar_semaforo(perfil: str, receita_mensal: float, gastos: dict[str, float]) -> dict[str, Any]:
     regras = LIMITES[validar_perfil(perfil)]
     receita = Decimal(str(validar_numero(receita_mensal, "Receita mensal")))
-    gastos = validar_gastos(gastos)
+    informados: dict[str, Decimal] = {}
+    for nome, valor in validar_gastos(gastos).items():
+        chave = _categoria(nome)
+        informados[chave] = informados.get(chave, Decimal("0")) + Decimal(str(valor))
     if receita == 0:
         return {"erro": "Receita mensal igual a zero: percentual não calculável."}
     resultado = {}
     for item, (verde_max, amarelo_max) in regras.items():
         # Missing input is unknown, not a verified zero expense.
-        if item not in gastos:
+        if item not in informados:
             resultado[item] = {"status": "SEM_DADOS", "resumo_simples": "Gasto não informado."}
             continue
-        valor = Decimal(str(gastos[item]))
+        valor = informados[item]
         pct = valor / receita
         ideal = receita * Decimal(str(verde_max))
         excesso = max(Decimal("0"), valor - ideal)

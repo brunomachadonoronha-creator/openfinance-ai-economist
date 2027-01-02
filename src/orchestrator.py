@@ -14,6 +14,8 @@ from src.validation import (
 
 TERMOS_PESSOAIS_EM_PJ = ("SUPERMERCADO", "NETFLIX", "SPOTIFY", "ACADEMIA", "FARMACIA", "IFOOD", "ESCOLA")
 TERMOS_TARIFAS = ("TARIFA", "CESTA", "SEGURO", "PRESTAMISTA", "CAPITALIZACAO")
+# "Cesta básica" é compra de alimento, não a cesta de serviços do banco.
+_NAO_E_TARIFA = re.compile(r"CESTAS? (?:BASICAS?|DE (?:NATAL|CAFE|ALIMENTOS?))(?![A-Z0-9])")
 TERMOS_BLOQUEADOS_CVM = ("COMPRE A ACAO", "INVISTA NO FUNDO", "RECOMENDO COMPRAR BITCOIN")
 
 
@@ -21,6 +23,11 @@ def _normalizar(texto: str) -> str:
     sem_acentos = "".join(c for c in unicodedata.normalize("NFKD", texto)
                          if not unicodedata.combining(c))
     return " ".join(sem_acentos.upper().split())
+
+
+def _contem(desc: str, termos: tuple[str, ...]) -> bool:
+    """Palavra inteira (com ou sem plural): SEGURO não pode casar com PAGSEGURO."""
+    return any(re.search(rf"(?<![A-Z0-9]){t}S?(?![A-Z0-9])", desc) for t in termos)
 
 
 def _direcao(tx: dict[str, Any], valor: Decimal) -> str:
@@ -73,10 +80,10 @@ def agente_esquadrao_conta(account_tipo: str, transacoes: list[dict[str, Any]]) 
                                "valor": 0.0 if repetido_id else val,
                                "valor_lancamento": val, "suspeita": True, "motivo": motivo})
             continue  # same row is not counted twice as duplicate and fee/PF-PJ
-        if any(k in desc for k in TERMOS_TARIFAS):
+        if _contem(_NAO_E_TARIFA.sub(" ", desc), TERMOS_TARIFAS):
             vazamentos.append({"tipo": "TARIFA_OU_SEGURO", "desc": descricao, "valor": val,
                                "suspeita": True, "motivo": "Revisar contrato e necessidade da cobrança."})
-        if perfil.startswith("PJ") and any(k in desc for k in TERMOS_PESSOAIS_EM_PJ):
+        if perfil.startswith("PJ") and _contem(desc, TERMOS_PESSOAIS_EM_PJ):
             mistura_pf_pj.append({"desc": descricao, "valor": val,
                                    "alerta": "Possível despesa pessoal paga pela conta PJ; revisar finalidade."})
     return {

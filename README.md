@@ -129,7 +129,8 @@ para autenticação, consulta ou armazenamento.
 | FINANCE_API_KEY | Chave de acesso compartilhada opcional (header X-API-Key); não é autenticação individual |
 | FINANCE_ALLOWED_ORIGINS | Lista de origens CORS separadas por vírgula, sem curinga |
 | FINANCE_MAX_BODY_BYTES | Tamanho máximo da requisição (padrão 262144) |
-| FINANCE_REQUESTS_PER_MINUTE | Limite por IP do peer e processo (padrão 30) |
+| FINANCE_REQUESTS_PER_MINUTE | Limite por visitante e processo (padrão 30) |
+| FINANCE_CLIENT_IP_HEADER | Cabeçalho com o IP do visitante que o seu proxy sempre sobrescreve. No Render já vale `CF-Connecting-IP`; fora dele, sem esta variável, conta o IP da conexão |
 
 Configure via ambiente, sem versionar os valores reais. Exemplo em .env.example
 (o carregamento das variáveis depende do seu gerenciador de ambiente).

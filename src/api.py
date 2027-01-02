@@ -5,6 +5,7 @@ import hmac
 import os
 import time
 from collections import OrderedDict
+from ipaddress import ip_address
 from typing import Annotated, Any, Mapping
 
 from fastapi import Body, FastAPI, HTTPException, Query, Request
@@ -46,11 +47,12 @@ class DemoRequestGuard:
     """Bound POST bodies and per-process request rates; an edge limit is still needed."""
 
     def __init__(self, app, *, max_body_bytes: int, max_requests: int,
-                 api_key: str | None) -> None:
+                 api_key: str | None, client_ip_header: str | None = None) -> None:
         self.app = app
         self.max_body_bytes = max_body_bytes
         self.max_requests = max_requests
         self.api_key_bytes = api_key.encode("utf-8") if api_key else None
+        self.client_ip_header = client_ip_header.lower().encode("ascii") if client_ip_header else None
         self.clients: OrderedDict[str, tuple[float, int]] = OrderedDict()
 
     async def __call__(self, scope, receive, send):
@@ -67,9 +69,15 @@ class DemoRequestGuard:
             await deny(401, "Autenticação necessária.")
             return
 
-        # Do not trust user-supplied forwarding headers. Respect only the ASGI
-        # server's configured client peer (configure trusted proxies separately).
+        # Forwarding headers are ignored unless the deployment names one that its
+        # own edge always overwrites; otherwise every visitor behind the proxy
+        # would share a single allowance.
         peer = (scope.get("client") or ("unknown", 0))[0]
+        if self.client_ip_header:
+            try:
+                peer = str(ip_address(headers.get(self.client_ip_header, b"").decode("ascii").strip()))
+            except ValueError:
+                pass  # missing or malformed: keep the connection peer
         now = time.monotonic()
         while self.clients and now - next(iter(self.clients.values()))[0] >= 60:
             self.clients.popitem(last=False)
@@ -143,12 +151,17 @@ def create_app(env: Mapping[str, str] | None = None) -> FastAPI:
     max_requests = _bounded_int(config.get("FINANCE_REQUESTS_PER_MINUTE", "30"), "FINANCE_REQUESTS_PER_MINUTE", 1000)
     api_key = config.get("FINANCE_API_KEY") or None
 
+    # Render sets RENDER=true and serves traffic through Cloudflare, which always
+    # overwrites CF-Connecting-IP.
+    ip_header = config.get("FINANCE_CLIENT_IP_HEADER") or ("cf-connecting-ip" if config.get("RENDER") == "true" else None)
+
     app = FastAPI(
         title="Open Finance AI Economist API",
         description="Demo stateless para diagnóstico financeiro com dados sintéticos/minimizados. Sem acesso bancário.",
         version="0.3.0",
     )
-    app.add_middleware(DemoRequestGuard, max_body_bytes=max_body, max_requests=max_requests, api_key=api_key)
+    app.add_middleware(DemoRequestGuard, max_body_bytes=max_body, max_requests=max_requests, api_key=api_key,
+                       client_ip_header=ip_header)
     app.add_middleware(
         CORSMiddleware, allow_origins=origins, allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type", "X-API-Key"],
