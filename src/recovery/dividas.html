@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisão de dívidas para pessoas e empresas | Sinergia IA</title>
+<meta name="description" content="Veja o que está errado ou caro demais nas suas dívidas, quanto contestar e qual pagar primeiro.">
+<style>
+:root{--ink:#0b1220;--muted:#475569;--line:#d8dee8;--bg:#f7f8fa;--accent:#3538cd;--bad:#b42318;--good:#067647}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:#fff}
+header,main,footer{max-width:880px;margin:auto;padding:0 20px}header{padding-top:24px}header a{color:var(--ink);font-weight:700;text-decoration:none}
+h1{font-size:clamp(28px,5vw,42px);line-height:1.12;letter-spacing:-.03em;margin:36px 0 10px;max-width:17em;text-wrap:balance}
+h2{font-size:22px;letter-spacing:-.02em;margin:40px 0 6px}h3{font-size:17px;margin:0}p{margin:6px 0 12px}.muted,.ajuda{color:var(--muted)}.ajuda{font-size:14px}
+label{display:block;font-weight:600;font-size:14px}input,select{width:100%;margin-top:4px;min-height:44px;padding:9px 11px;font:inherit;color:inherit;background:#fff;border:1px solid #8b96a8;border-radius:8px}
+:focus-visible{outline:3px solid #a4bcfd;outline-offset:1px}.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end}
+button{min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:#fff;font:600 15px/1.2 inherit;font-family:inherit;cursor:pointer}
+button.leve{background:#fff;color:var(--ink);border-color:#8b96a8}button.texto{border:0;background:none;color:var(--bad);padding:8px 0;min-height:36px}button:disabled{opacity:.55;cursor:wait}
+.cartao{border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}.topo{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:600;min-height:32px}details .grade{margin-top:12px}.acoes{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.gasto{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end;margin:10px 0}
+#msg{min-height:24px;font-weight:600}.erro{color:var(--bad)}
+.numeros{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);margin:16px 0}
+.numeros div{padding:14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.numeros span{display:block;font-size:14px;color:var(--muted)}.numeros strong{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.achado{border-top:1px solid var(--line);padding:14px 0 6px}.grau{font-size:13px;font-weight:700}.contestar{color:var(--bad)}.conferir{color:#93370d}.ok{color:var(--good);font-weight:600}
+.valor{font-weight:700;white-space:nowrap}ol{padding-left:22px}li{margin:8px 0}pre{white-space:pre-wrap;font:14px/1.55 inherit;font-family:inherit;background:var(--bg);padding:14px;border-radius:8px;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:14px;margin-top:48px;padding-bottom:40px}
+@media(max-width:640px){.gasto{grid-template-columns:1fr 1fr}.gasto label:first-child{grid-column:1/-1}}
+@media print{header,form,.acoes,footer,details:not([open]){display:none}}
+</style></head>
+<body><header><a href="/">Sinergia IA</a></header>
+<main>
+<h1>Descubra o que está errado nas suas dívidas</h1>
+<p class="muted">Informe o que você deve. Você recebe o que contestar, o que está caro demais, qual dívida pagar primeiro e um pedido pronto para enviar ao credor.</p>
+<p class="ajuda">Não escreva CPF, CNPJ ou número de conta. Nada do que você digita fica guardado.</p>
+<form id="form" novalidate>
+<h2>Sobre você</h2>
+<div class="grade">
+<label>As dívidas são de<select id="perfil"><option value="PF">Pessoa física</option><option value="MEI">MEI</option><option value="PJ">Empresa</option></select></label>
+<label><span id="rotulo-renda">Quanto entra por mês</span><input id="renda" inputmode="decimal" autocomplete="off" placeholder="4.500,00"></label>
+</div>
+<h2>Dívidas</h2>
+<div id="dividas"></div>
+<button type="button" class="leve" id="mais-divida">Adicionar dívida</button>
+<h2>Gastos do mês</h2>
+<p class="ajuda">Não inclua as parcelas das dívidas. Se der para gastar menos em algum item, diga para quanto ele pode baixar.</p>
+<div id="gastos"></div>
+<button type="button" class="leve" id="mais-gasto">Adicionar gasto</button>
+<div class="acoes"><button type="submit" id="enviar">Revisar minhas dívidas</button><button type="button" class="leve" id="exemplo">Ver um exemplo</button></div>
+<p id="msg" role="status" aria-live="polite"></p>
+</form>
+<section id="resultado" hidden tabindex="-1"></section>
+</main>
+<footer>Os resultados são indícios calculados com o que você informou. Não substituem um advogado, a Defensoria ou o Procon.</footer>
+<script src="/dividas.js" defer></script></body></html>
